@@ -23,6 +23,7 @@ const canAI = () => !!S.me && (isAdmin() || !!S.me.ai_access);
 const DASHBOARDS = [
   ['ads-control','Ads Control','https://ads.mulmul.co/','Meta ads against real stock, the ad product scorer and audience segments.'],
   ['sales','Sales & Replenishment','https://sales.mulmul.co/','Sales, replenishment, production, inwards and stock aging.'],
+  ['production','Production','https://production.mulmul.co/','Factory planning and tracking: collections, styles, step-by-step TAT, BOM, vendors and delays.'],
 ];
 const team = id => S.teams.find(t => t.id === id);
 const myTeams = () => S.teams.filter(t => t.head_id === S.uid || S.tm.some(m => m.team_id === t.id && m.user_id === S.uid));
@@ -176,7 +177,7 @@ async function loadBase(){
 }
 
 // ---------- shell ----------
-const APP_VERSION = '2026.11.23-4';
+const APP_VERSION = '2026.11.30-1';
 const ICONS = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
