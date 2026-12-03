@@ -162,6 +162,8 @@ async function boot(session){
     if(!me.active){ renderPending(); return; }
     if(AUTH_FLOW && !S.flowDone){ renderSetPassword(session); return; }
     if(!me.joined_at) sb.rpc('mark_joined').then(() => {});
+    // Usage tracking: record one open per browser session, so founders and admins can see which apps are used.
+    try { if (sessionStorage.getItem('mm_open') !== S.uid) { sessionStorage.setItem('mm_open', S.uid); sb.rpc('log_app_open', { p_app: 'threads' }).then(() => {}, () => {}); } } catch (e) {}
     await loadBase(); renderShell(); subscribe();
     await Promise.all([loadChannels(), loadNotifs(), syncPush(false)]); checkUpdate();
     route();
@@ -177,7 +179,7 @@ async function loadBase(){
 }
 
 // ---------- shell ----------
-const APP_VERSION = '2026.12.03-2';
+const APP_VERSION = '2026.12.03-3';
 const ICONS = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
