@@ -177,7 +177,7 @@ async function loadBase(){
 }
 
 // ---------- shell ----------
-const APP_VERSION = '2026.11.30-1';
+const APP_VERSION = '2026.12.03-1';
 const ICONS = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
@@ -284,6 +284,8 @@ function openLink(link){
   else if(k === 'event') go('calendar');
   else if(k === 'note'){ S.note = id; go('notes'); }
   else if(k === 'admin' && isAdmin()){ S.adminTab = 'users'; go('admin'); }
+  // Daily alerts link to a dashboard (dash:ads-control, dash:production). Open it in a new tab; if the browser blocks that, show the Dashboards page.
+  else if(k === 'dash'){ const d = DASHBOARDS.find(x => x[0] === id); const w = d && window.open(d[2], '_blank'); if(w) w.opener = null; else go('dashboards'); }
 }
 
 // ---------- phone / desktop alerts ----------
