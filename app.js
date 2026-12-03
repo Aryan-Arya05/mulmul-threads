@@ -177,7 +177,7 @@ async function loadBase(){
 }
 
 // ---------- shell ----------
-const APP_VERSION = '2026.12.03-1';
+const APP_VERSION = '2026.12.03-2';
 const ICONS = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
@@ -212,6 +212,7 @@ function renderShell(){
     <button class="nav" data-act="signOut" title="Sign out">${ico('out')}<span>Sign out</span></button>
     <div class="me"><b>${esc(S.me.full_name)}</b><br><span style="opacity:.7">${esc(S.me.role)} · v${APP_VERSION}</span></div></nav>
     <div class="main"><div class="top"><button class="btn ghost" data-act="sideToggle" title="Collapse or expand the sidebar" aria-label="Collapse or expand the sidebar" style="padding:6px 8px;display:flex">${ico('menu')}</button><h2 class="grow" id="vtitle"></h2><div id="vact" class="row"></div>
+      <a class="btn ghost" href="https://home.mulmul.co/" title="Mulmul Home: all apps" aria-label="Mulmul Home" style="display:flex;padding:6px 8px;color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></a>
       <button class="btn ghost" data-act="theme" title="Appearance" aria-label="Appearance"><svg width="18" height="18" viewBox="0 0 20 20" style="vertical-align:-3px"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
       <button class="btn bell" data-act="togglePanel" title="Notifications">🔔<span class="badge" id="nBadge" hidden></span></button>
       <button class="btn acct" data-act="account" title="Account and sign out"><span class="av" style="width:26px;height:26px;font-size:11px">${esc(ini(S.uid))}</span><span class="acctn">${esc(S.me.full_name.split(' ')[0])}</span><span class="mut">▾</span></button></div>
