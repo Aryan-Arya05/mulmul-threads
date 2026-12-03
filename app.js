@@ -179,7 +179,7 @@ async function loadBase(){
 }
 
 // ---------- shell ----------
-const APP_VERSION = '2026.12.03-3';
+const APP_VERSION = '2026.12.03-4';
 const ICONS = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
@@ -201,15 +201,18 @@ const ICONS = {
   assistant:'<path d="M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'
 };
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
-const NAV = [['home','Home'],['chat','Chat'],['tasks','Tasks'],['calendar','Calendar'],['notes','Notes'],['files','Files'],['people','People'],['dashboards','Dashboards']];
+const NAV = [['home','Home'],['chat','Chat'],['tasks','Tasks'],['calendar','Calendar'],['notes','Notes'],['files','Files']];
+// People, Dashboards, Overview and Admin live in Mulmul Home (home.mulmul.co), the main page with a menu for all of them.
+const HOME_URL = 'https://home.mulmul.co/';
 function renderShell(){
-  const nav = NAV.concat(canAI() ? [['assistant','Assistant']] : []).concat(isAdmin() ? [['overview','Overview'],['admin','Admin']] : []);
+  const nav = NAV.concat(canAI() ? [['assistant','Assistant']] : []);
   const badge = '<span class="badge chatBadge" hidden></span>';
   let mini = false; try { mini = localStorage.getItem('mt-side') === 'mini'; } catch(e){}
   $('#app').innerHTML = `<div class="shell ${mini ? 'mini' : ''}" id="shell"><div class="scrim" data-act="menu"></div>
     <nav class="side"><div class="brand" data-act="go" data-v="home" role="button" title="Home"><img class="logo" src="logo-white.png" alt="Mulmul Threads"><img class="logo-sm" src="icon-192.png" alt="Mulmul Threads"></div>
     ${nav.map(([k,l]) => `<button class="nav" data-act="go" data-v="${k}" data-nav="${k}" id="nav-${k}" title="${l}">${ico(k)}<span>${l}</span>${k === 'chat' ? badge : ''}</button>`).join('')}
     <div class="navsep"></div>
+    <a class="nav" href="${HOME_URL}" title="Mulmul Home: overview, dashboards, people and admin" style="text-decoration:none">${ico('dashboards')}<span>Mulmul Home</span></a>
     <button class="nav" data-act="refresh" title="Refresh app">${ico('refresh')}<span>Refresh app</span></button>
     <button class="nav" data-act="signOut" title="Sign out">${ico('out')}<span>Sign out</span></button>
     <div class="me"><b>${esc(S.me.full_name)}</b><br><span style="opacity:.7">${esc(S.me.role)} · v${APP_VERSION}</span></div></nav>
@@ -242,7 +245,7 @@ const VIEWS = {};
 function go(v, arg){ $('#shell')?.classList.remove('menu'); closeDrawer(); S.view = v; try { history.replaceState(null, '', '#' + v); } catch(e){} render(arg); }
 function route(){ const v = location.hash.slice(1); go(VIEWS[v] ? v : 'home'); }
 function render(arg){
-  if(!VIEWS[S.view] || ((S.view === 'admin' || S.view === 'overview') && !isAdmin()) || (S.view === 'assistant' && !canAI())) S.view = 'home';
+  if(!VIEWS[S.view] || (S.view === 'assistant' && !canAI())) S.view = 'home';
   const main4 = ['home','chat','tasks','calendar'].includes(S.view);
   document.querySelectorAll('[data-nav]').forEach(n => n.classList.toggle('on', n.dataset.nav === S.view || (n.dataset.nav === 'more' && !main4)));
   const el = $('#view'); el.className = 'view' + (['chat','notes','assistant'].includes(S.view) ? ' flush' : '');
@@ -286,9 +289,10 @@ function openLink(link){
   else if(k === 'task') go('tasks', id);
   else if(k === 'event') go('calendar');
   else if(k === 'note'){ S.note = id; go('notes'); }
-  else if(k === 'admin' && isAdmin()){ S.adminTab = 'users'; go('admin'); }
-  // Daily alerts link to a dashboard (dash:ads-control, dash:production). Open it in a new tab; if the browser blocks that, show the Dashboards page.
-  else if(k === 'dash'){ const d = DASHBOARDS.find(x => x[0] === id); const w = d && window.open(d[2], '_blank'); if(w) w.opener = null; else go('dashboards'); }
+  // Approvals are handled in Mulmul Home now: open its Admin page (in a new tab, or this one if the browser blocks that).
+  else if(k === 'admin' && isAdmin()){ const w = window.open(HOME_URL + '#admin', '_blank'); if(w) w.opener = null; else location.href = HOME_URL + '#admin'; }
+  // Daily alerts link to a dashboard (dash:ads-control, dash:production). Open it in a new tab; if the browser blocks that, show Mulmul Home in this tab.
+  else if(k === 'dash'){ const d = DASHBOARDS.find(x => x[0] === id); const w = window.open(d ? d[2] : HOME_URL + '#dashboards', '_blank'); if(w) w.opener = null; else location.href = HOME_URL + '#dashboards'; }
 }
 
 // ---------- phone / desktop alerts ----------
@@ -906,20 +910,6 @@ async function previewFile(f){
     extra: `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">Open in new tab</a><a class="btn pri" href="${esc(dlUrl)}" target="_blank" rel="noopener" style="text-decoration:none">Download</a>` });
 }
 
-// ---------- people ----------
-VIEWS.people = el => {
-  head('People & teams');
-  el.innerHTML = `<div class="grid g2"><div class="card"><h3>Directory</h3>${people().map(p => `<div class="item" style="cursor:default">${avatar(p.id)}<div class="grow"><b>${esc(p.full_name)}</b> <span class="pill gray">${esc(p.role)}</span>
-      <div class="sm mut">${esc(p.title || '')}${p.title ? ' · ' : ''}${esc(p.email)}</div>
-      <div class="sm mut">${S.teams.filter(t => t.head_id === p.id || S.tm.some(m => m.team_id === t.id && m.user_id === p.id)).map(t => esc(t.name)).join(', ')}</div></div>
-      ${p.id !== S.uid ? `<button class="btn sm" data-act="dm" data-id="${p.id}">Message</button>` : '<button class="btn sm" data-act="editMe">Edit</button>'}</div>`).join('')}</div>
-    <div class="card"><h3>Teams</h3>${S.teams.map(t => { const ms = S.tm.filter(m => m.team_id === t.id);
-      return `<div class="item" style="cursor:default"><div class="grow"><b>${esc(t.name)}</b> <span class="pill gray">${esc(t.kind)}</span>
-        <div class="sm">Head POC: ${t.head_id ? `<b>${esc(nm(t.head_id))}</b>` : '<span class="mut">not set</span>'}</div>
-        <div class="sm mut">${ms.length} member${ms.length === 1 ? '' : 's'}${ms.length ? ': ' + ms.map(m => esc(nm(m.user_id))).join(', ') : ''}</div></div>
-        ${isAdmin() || t.head_id === S.uid ? `<button class="btn sm" data-act="teamMembers" data-id="${t.id}">Members</button>` : ''}</div>`; }).join('') || '<div class="empty">No teams yet' + (isAdmin() ? '. Create them in Admin.' : '') + '</div>'}</div></div>`;
-};
-
 // ---------- assistant ----------
 const AI_SUGG = ['What is overdue right now, and who owns it?', 'Summarise #general from the last 24 hours', 'Schedule a 30-minute review with my team tomorrow at 11 am', 'Give me an overview of this week'];
 VIEWS.assistant = el => {
@@ -959,97 +949,6 @@ async function sendAI(text){
   if(S.view === 'assistant'){ paintAI(); head('Assistant', '<button class="btn" data-act="aiNew">New chat</button>'); }
 }
 
-// ---------- overview (founders + admins) ----------
-VIEWS.overview = async el => {
-  head('Overview');
-  const { data: o, error } = await sb.rpc('founder_overview'); if(fail(error)) return;
-  const st = (n, l, cls='') => `<div class="card stat"><b style="${cls}">${n}</b><span class="mut sm">${l}</span></div>`;
-  const tbl = (rows, cols) => `<div class="tw"><table><tr>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr>${rows.map(r => `<tr>${cols.map(c => `<td>${esc(r[c[0]])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="empty">No data yet</td></tr>`}</table></div>`;
-  el.innerHTML = `<div class="grid g4" style="margin-bottom:14px">${st(o.users, 'Active people')}${st(o.pending, 'Awaiting approval', o.pending ? 'color:var(--warn)' : '')}${st(o.messages_7d, 'Messages, last 7 days')}
-    ${st(o.open_tasks, 'Open tasks')}${st(o.overdue, 'Overdue tasks', o.overdue ? 'color:var(--bad)' : '')}${st(o.done_7d, 'Tasks done, last 7 days', 'color:var(--ok)')}${st(o.meetings_7d, 'Meetings, next 7 days')}</div>
-    <div class="grid g2"><div class="card"><h3>Tasks by team</h3>${tbl(o.by_team, [['name','Team'],['open','Open'],['overdue','Overdue'],['done_7d','Done 7d']])}</div>
-    <div class="card"><h3>Tasks by person</h3>${tbl(o.by_person, [['name','Person'],['open','Open'],['overdue','Overdue'],['done_7d','Done 7d']])}</div>
-    <div class="card"><h3>Most active channels</h3>${tbl(o.channels, [['name','Channel'],['messages_7d','Messages 7d']])}</div></div>`;
-};
-
-// ---------- dashboards ----------
-// Lists the company dashboards this person may open. Founders and admins see all of them; everyone else sees the ones ticked for them in Admin.
-VIEWS.dashboards = async el => {
-  head('Dashboards');
-  let mine = DASHBOARDS;
-  if(!isAdmin()){
-    const { data, error } = await sb.from('dash_access').select('dashboard').eq('user_id', S.uid);
-    if(error){ el.innerHTML = '<div class="card empty">Could not load your dashboards. Try Refresh app.</div>'; return; }
-    const has = new Set((data || []).map(r => r.dashboard));
-    mine = DASHBOARDS.filter(d => has.has(d[0]));
-  }
-  el.innerHTML = mine.length ? `<div class="grid g2">${mine.map(([k,l,u,d]) => `<div class="card"><h3>${esc(l)}</h3><p class="sm mut" style="margin:0 0 12px">${esc(d)}</p>
-      <a class="btn pri" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open</a></div>`).join('')}</div>
-    <p class="sm mut" style="margin-top:12px">Dashboards open in a new tab and ask for your Threads sign-in the first time.</p>`
-    : '<div class="card empty">No dashboards have been shared with you yet. Ask an admin to give you access.</div>';
-};
-
-// ---------- admin ----------
-VIEWS.admin = async el => {
-  head('Admin');
-  await loadBase();
-  const tabs = [['users','People & access'],['teams','Teams'],['settings','Settings'],['audit','Audit log']];
-  let body = '';
-  if(S.adminTab === 'users'){
-    const all = Object.values(S.profiles).sort((a,b) => (a.active - b.active) || a.full_name.localeCompare(b.full_name));
-    const roles = S.me.role === 'founder' ? ['founder','admin','head','member'] : ['admin','head','member'];
-    const { data: dashRows } = await sb.from('dash_access').select('user_id,dashboard');
-    const dashHas = new Set((dashRows || []).map(r => r.user_id + '|' + r.dashboard));
-    body = `<div style="margin-bottom:10px"><button class="btn pri" data-act="invite">+ Add person</button></div><div class="card tw"><table><tr><th>Person</th><th>Role</th><th>Job title</th><th>Assistant</th><th>Dashboards</th><th>Access</th></tr>${all.map(p => {
-      const locked = p.id === S.uid || (p.role === 'founder' && S.me.role !== 'founder');
-      return `<tr><td><b>${esc(p.full_name)}</b><div class="sm mut">${esc(p.email)}</div></td>
-        <td>${locked ? `<span class="pill">${esc(p.role)}</span>` : `<select style="width:auto" data-chg="setRole" data-id="${p.id}">${opts(roles.map(r => ({id:r,name:r})), p.role)}</select>`}</td>
-        <td>${esc(p.title || '')}</td>
-        <td>${['founder','admin'].includes(p.role) ? '<span class="pill gray">Included</span>' : `<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:400;color:var(--ink)"><input type="checkbox" data-chg="setAI" data-id="${p.id}" ${p.ai_access ? 'checked' : ''}> Allow</label>`}</td>
-        <td>${['founder','admin'].includes(p.role) ? '<span class="pill gray">All</span>' : DASHBOARDS.map(([k,l]) => `<label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:400;color:var(--ink)"><input type="checkbox" data-chg="setDash" data-id="${p.id}" data-dash="${k}" ${dashHas.has(p.id + '|' + k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</td>
-        <td>${locked ? '<span class="pill ok">Active</span>' : p.active ? `${p.invited_at && !p.joined_at ? `<span class="pill warn">Invited</span> <button class="btn sm" data-act="reinvite" data-id="${p.id}">Send again</button>` : '<span class="pill ok">Active</span>'} <button class="btn sm danger" data-act="setActive" data-id="${p.id}" data-v="0">Remove access</button>` : `<span class="pill warn">Pending</span> <button class="btn sm pri" data-act="setActive" data-id="${p.id}" data-v="1">Approve</button>`}</td></tr>`; }).join('')}</table></div>`;
-  } else if(S.adminTab === 'teams'){
-    body = `<div style="margin-bottom:10px"><button class="btn pri" data-act="teamEdit">+ New team</button></div><div class="card tw"><table><tr><th>Team</th><th>Type</th><th>Head POC</th><th>Members</th><th></th></tr>
-      ${S.teams.map(t => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.kind)}</td><td>${t.head_id ? esc(nm(t.head_id)) : '<span class="mut">not set</span>'}</td><td>${S.tm.filter(m => m.team_id === t.id).length}</td>
-        <td class="row"><button class="btn sm" data-act="teamEdit" data-id="${t.id}">Edit</button><button class="btn sm" data-act="teamMembers" data-id="${t.id}">Members</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No teams yet</td></tr>'}</table></div>`;
-  } else if(S.adminTab === 'settings'){
-    body = `<form class="card" id="setf" style="max-width:480px"><label>Company name</label><input name="org_name" value="${esc(S.org.org_name || '')}" required>
-      <label>Company-wide Google Drive folder link (optional)</label><input name="drive" value="${S.org.drive_folder_id ? 'https://drive.google.com/drive/folders/' + esc(S.org.drive_folder_id) : ''}" placeholder="Paste a Drive folder link">
-      <label>Work email domain</label><input name="allowed_domain" value="${esc(S.org.allowed_domain || '')}" placeholder="e.g. yourcompany.com">
-      <p class="sm mut">People who sign up with this domain get in straight away. Everyone else waits for an admin to approve them. Leave blank to approve every sign-up by hand.</p>
-      <button class="btn pri">Save</button></form>`;
-  } else {
-    const { data } = await sb.from('audit_log').select('*').order('created_at', { ascending:false }).limit(200);
-    body = `<div class="card tw"><table><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr>${(data || []).map(a => `<tr><td class="sm">${fmtDT(a.created_at)}</td><td>${a.actor_id ? esc(nm(a.actor_id)) : 'System'}</td><td>${esc(a.action.toLowerCase())} ${esc(a.entity.replace('_', ' '))}</td>
-      <td class="sm mut">${esc(a.detail?.name || a.detail?.full_name || a.detail?.title || (a.detail?.user_id ? nm(a.detail.user_id) : '') || '')}${a.action === 'INVITE' ? ' · ' + esc(a.detail?.email || '') : a.entity === 'profiles' ? ` · ${esc(a.detail?.role)} · ${a.detail?.active ? 'active' : 'no access'}` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nothing logged yet</td></tr>'}</table></div>`;
-  }
-  el.innerHTML = `<div class="tabs" style="margin-bottom:14px">${tabs.map(([k,l]) => `<span class="tab ${S.adminTab === k ? 'on' : ''}" data-act="adminTab" data-t="${k}">${l}</span>`).join('')}</div>${body}`;
-  const sf = $('#setf'); if(sf) sf.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(sf);
-    const { error } = await sb.from('org_settings').update({ org_name: f.get('org_name').trim(), allowed_domain: f.get('allowed_domain').trim().replace(/^@/, '').toLowerCase() || null, drive_folder_id: driveId(f.get('drive')) }).eq('id', true);
-    if(!fail(error)){ toast('Settings saved'); await loadBase(); } });
-};
-async function sendInvite(body){
-  const { data, error } = await sb.functions.invoke('invite', { body });
-  if(error){ let m = error.message; try { const j = await error.context.json(); if(j && j.error) m = j.error; } catch(x){} throw new Error(m); }
-  if(data && data.error) throw new Error(data.error);
-  await loadBase();
-  if(data.emailed){ closeModal(); toast('Invite emailed to ' + body.email); if(S.view === 'admin') render(); return; }
-  modal('Invite ready: send this link', `<p>${esc(body.full_name || body.email)} has been added, but the invite email could not be sent automatically${data.mail_error ? ' (' + esc(data.mail_error) + ')' : ''}.</p>
-    <p>Copy this one-time link and send it to <b>${esc(body.email)}</b> yourself. Opening it lets them set their password and get in. Treat it like a password: send it only to them.</p>
-    <input id="invlink" readonly value="${esc(data.link)}">`, null, { noFocus:true, extra:'<button type="button" class="btn pri" data-act="copyLink">Copy link</button>' });
-  $('#invlink')?.addEventListener('focus', e => e.target.select());
-  if(S.view === 'admin') render();
-}
-function teamMembersModal(id){
-  const t = team(id); const cur = S.tm.filter(m => m.team_id === id).map(m => m.user_id);
-  modal(t.name + ' members', `<div class="pick" style="max-height:340px">${people().map(p => `<label><input type="checkbox" name="m" value="${p.id}" ${cur.includes(p.id) ? 'checked' : ''}> ${esc(p.full_name)} <span class="mut sm">${esc(p.title || '')}</span></label>`).join('')}</div>`, async f => {
-    const want = f.getAll('m'); const add = want.filter(u => !cur.includes(u)), rem = cur.filter(u => !want.includes(u));
-    if(add.length){ const r = await sb.from('team_members').insert(add.map(u => ({ team_id: id, user_id: u }))); if(r.error) throw r.error; }
-    if(rem.length){ const r = await sb.from('team_members').delete().eq('team_id', id).in('user_id', rem); if(r.error) throw r.error; }
-    await loadBase(); render(); toast('Team updated');
-  });
-}
-
 // ---------- actions ----------
 const A = {
   closeModal, reload: () => location.reload(),
@@ -1065,16 +964,6 @@ const A = {
     if(!email){ out.textContent = 'Type your work email above first, then tap Forgot password.'; return; }
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: SITE_URL });
     out.textContent = error ? error.message : 'If that email has an account, a reset link is on its way.'; },
-  invite: () => { const roles = S.me.role === 'founder' ? ['member','head','admin','founder'] : ['member','head','admin'];
-    modal('Add a person', `<label>Work email</label><input name="email" type="email" required placeholder="name@mulmul.co">
-      <label>Full name</label><input name="full_name" required>
-      <div class="row wrap"><div class="grow"><label>Job title</label><input name="title"></div>
-        <div class="grow"><label>Role</label><select name="role">${opts(roles.map(r => ({id:r,name:r})), 'member')}</select></div></div>
-      ${S.teams.length ? `<label>Teams</label><div class="pick">${S.teams.map(t => `<label><input type="checkbox" name="team" value="${t.id}"> ${esc(t.name)}</label>`).join('')}</div>` : ''}
-      <p class="sm mut">They get an email invite, accept it, and set their own password. People with a mulmul.co Google account can also just use Continue with Google.</p>`,
-      async f => { await sendInvite({ email: f.get('email').trim(), full_name: f.get('full_name').trim(), title: f.get('title').trim(), role: f.get('role'), team_ids: f.getAll('team') }); return false; }, { ok:'Send invite' }); },
-  reinvite: async el => { const p = P(el.dataset.id); toast('Sending…'); try { await sendInvite({ email: p.email, full_name: p.full_name, title: p.title || '', role: p.role, team_ids: [] }); } catch(x){ toast(x.message || String(x)); } },
-  copyLink: async el => { try { await navigator.clipboard.writeText($('#invlink').value); toast('Link copied'); } catch(x){ $('#invlink').select(); toast('Press Ctrl+C / long-press to copy'); } },
   gConnect: () => { if(!gAllowed()){ toast('Google connection is only for ' + gDomain() + ' accounts'); return; } gConnect(); },
   gDisconnect: async () => { try { await gfn({ action:'disconnect' }); } catch(x){ toast(x.message); return; } S.me.google_connected = false; G.token = null; closeModal(); toast('Google disconnected'); render(); },
   openGEvent: el => { const e = (S.gevents || []).find(x => x.id === el.dataset.id); if(!e) return;
@@ -1238,30 +1127,12 @@ const A = {
     modal('Delete ' + f.name + '?', '<p class="mut">This cannot be undone.</p>', async () => { await sb.storage.from('files').remove([f.path]); const { error } = await sb.from('files').delete().eq('id', f.id); if(error) throw error; render(); }, { ok:'Delete' }); },
   // people + admin
   editMe: () => modal('My profile', `<label>Full name</label><input name="full_name" required value="${esc(S.me.full_name)}"><label>Job title</label><input name="title" value="${esc(S.me.title || '')}">`, async f => {
-    const { error } = await sb.from('profiles').update({ full_name: f.get('full_name').trim(), title: f.get('title').trim() || null }).eq('id', S.uid); if(error) throw error; await loadBase(); renderShell(); paintBell(); loadChannels(); go('people'); }),
-  adminTab: el => { S.adminTab = el.dataset.t; render(); },
-  setActive: async el => { const { error } = await sb.from('profiles').update({ active: el.dataset.v === '1' }).eq('id', el.dataset.id); if(!fail(error)){ toast(el.dataset.v === '1' ? 'Approved' : 'Access removed'); render(); } },
-  teamEdit: el => { const t = el.dataset.id ? team(el.dataset.id) : null;
-    modal(t ? 'Edit team' : 'New team', `<label>Name</label><input name="name" required value="${esc(t?.name || '')}" placeholder="e.g. Marketing, Store – Khan Market">
-      <label>Type</label><select name="kind">${opts(['department','store','project'].map(x => ({id:x,name:x})), t?.kind || 'department')}</select>
-      <label>Head POC</label><select name="head_id">${peopleOpts(t?.head_id, 'Not set')}</select>
-      <label>Google Drive folder link (optional)</label><input name="drive" value="${t?.drive_folder_id ? 'https://drive.google.com/drive/folders/' + esc(t.drive_folder_id) : ''}" placeholder="Paste the team's Drive folder link">
-      <p class="sm mut">When set, this team's Files tab shows that folder and uploads go into it. Share the folder with the team in Google Drive.</p>`, async f => {
-      const dv = f.get('drive').trim(); if(dv && !driveId(dv)) throw new Error('That does not look like a Google Drive folder link');
-      const row = { name: f.get('name').trim(), kind: f.get('kind'), head_id: f.get('head_id') || null, drive_folder_id: driveId(dv) };
-      const { error } = t ? await sb.from('teams').update(row).eq('id', t.id) : await sb.from('teams').insert(row); if(error) throw error; toast('Team saved'); render(); },
-      { extra: t ? `<button type="button" class="btn danger" data-act="teamDel" data-id="${t.id}">Delete team</button>` : '' }); },
-  teamDel: async el => { const { error } = await sb.from('teams').delete().eq('id', el.dataset.id); if(fail(error)) return; closeModal(); toast('Team deleted'); render(); },
-  teamMembers: el => teamMembersModal(el.dataset.id),
+    const { error } = await sb.from('profiles').update({ full_name: f.get('full_name').trim(), title: f.get('title').trim() || null }).eq('id', S.uid); if(error) throw error; await loadBase(); renderShell(); paintBell(); loadChannels(); render(); }),
 };
 const C = {
   taskTeam: el => { S.taskTeam = el.value; paintTasks(); },
   calWho: el => { S.calWho = el.value; render(); },
-  setDash: async el => { const q = el.checked ? sb.from('dash_access').insert({ user_id: el.dataset.id, dashboard: el.dataset.dash, level: 'view', granted_by: S.uid }) : sb.from('dash_access').delete().eq('user_id', el.dataset.id).eq('dashboard', el.dataset.dash);
-    const { error } = await q; if(fail(error)){ el.checked = !el.checked; return; } toast(el.checked ? 'Dashboard access given' : 'Dashboard access removed'); },
-  setAI: async el => { const { error } = await sb.from('profiles').update({ ai_access: el.checked }).eq('id', el.dataset.id); if(fail(error)){ el.checked = !el.checked; return; } toast(el.checked ? 'Assistant allowed' : 'Assistant turned off'); },
   fileTeam: el => { S.fileTeam = el.value; S.drivePath = []; S.folderId = null; render(); },
-  setRole: async el => { const { error } = await sb.from('profiles').update({ role: el.value }).eq('id', el.dataset.id); if(!fail(error)) toast('Role updated'); render(); },
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
